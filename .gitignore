@@ -1,0 +1,64 @@
+# Environment files
+.env
+backend/.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node.js
+node_modules/
+dist/
+build/
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+yarn-error.log*
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ShopSherpa specific
+*.db
+*.sqlite
+*.sqlite3
+# Local diagnostic scripts
+/check_org.py
+/check_org2.py
+/check_pg.py
+/check_sqlite.py
+/compare.py
+/compare2.py
+/debug_reg.py
+/diag.py
+/fix_org.py
+
+# Local project files
+/AI_Mill_ShopSherpa_PRD - Final.pdf
+/package-lock.json
+# Backend diagnostic scripts
+/backend/check_postgres.py
+/backend/debug_reg2.py
+/backend/debug_reg3.py
