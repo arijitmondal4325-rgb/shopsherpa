@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react'
 
+interface BuyerProduct {
+  id: string
+  title: string
+  category?: string
+  data_quality_score?: number
+}
+
 export const BuyerDashboard = () => {
-  const [products, setProducts] = useState([])
+  const [products, setProducts] = useState<BuyerProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState({
     category: '' as string,
@@ -22,10 +29,6 @@ export const BuyerDashboard = () => {
         setLoading(false)
       })
   }, [filters.category])
-
-  const handleSearch = () => {
-    // Trigger re-fetch with new category
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -73,11 +76,9 @@ export const BuyerDashboard = () => {
           ) : (
             <div className="grid grid-cols-1 gap-4">
               {products.map((product) => {
-                // Generate a unique key using product id and index
-                const key = product.id + '-' + Math.random().toString(36).substr(2, 9)
                 return (
                   <div
-                    key={key}
+                    key={product.id}
                     className="border rounded-xl p-5 hover:bg-white transition-shadow duration-300"
                   >
                     <h3 className="text-lg font-medium text-gray-900 mb-1">

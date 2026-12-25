@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -8,6 +7,7 @@ interface User {
   isLoggedIn: boolean
   role: UserRole | ''
   name: string
+  accessToken?: string
 }
 
 interface AuthResponse {
@@ -19,6 +19,18 @@ interface AuthResponse {
   }
   detail?: unknown
   message?: unknown
+}
+
+interface ApiResponse extends AuthResponse {
+  id?: string
+  email?: string
+  full_name?: string
+  role?: UserRole
+  organization?: {
+    id: string
+    name: string
+  }
+  is_active?: boolean
 }
 
 function getErrorMessage(data: AuthResponse, fallback: string): string {
@@ -37,7 +49,7 @@ function getErrorMessage(data: AuthResponse, fallback: string): string {
   return fallback
 }
 
-async function readResponse(response: Response): Promise<AuthResponse> {
+async function readResponse(response: Response): Promise<ApiResponse> {
   const text = await response.text()
 
   if (!text) {
@@ -45,7 +57,7 @@ async function readResponse(response: Response): Promise<AuthResponse> {
   }
 
   try {
-    return JSON.parse(text) as AuthResponse
+    return JSON.parse(text) as ApiResponse
   } catch {
     throw new Error(
       `Server returned an unexpected response (${response.status}).`
@@ -59,39 +71,75 @@ function App() {
     isLoggedIn: false,
     role: '',
     name: '',
+    accessToken: window.localStorage.getItem('shopsherpa_access_token') || '',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [organization_name, setOrganization_name] = useState<string>('')
 
+  const normalizeRole = (backendRole: string | undefined): UserRole => {
+    if (backendRole === 'merchant') return 'merchant'
+    return 'buyer'
+  }
+
   // Check whether the user is already logged in.
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        const accessToken = window.localStorage.getItem('shopsherpa_access_token') || ''
+        if (!accessToken) {
+          setUser({ isLoggedIn: false, role: '', name: '', accessToken: '' })
+          return
+        }
+
         const response = await fetch('/api/v1/auth/me', {
           credentials: 'include',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+          },
         })
 
-        if (!response.ok) return
+        if (!response.ok) {
+          // If token is invalid, clear auth state
+          window.localStorage.removeItem('shopsherpa_access_token')
+          setUser({
+            isLoggedIn: false,
+            role: '',
+            name: '',
+            accessToken: '',
+          })
+          setShowAuth('login')
+          return
+        }
 
         const data = await readResponse(response)
 
-        if (data.user?.id) {
+        if ('user' in data && data.user?.id) {
           setUser({
             isLoggedIn: true,
-            role: data.user.role || 'buyer',
+            role: normalizeRole(data.user.role),
             name: data.user.full_name || 'User',
+            accessToken,
           })
         }
       } catch (err) {
         console.error('Authentication check failed:', err)
+        // On auth failure, reset to login screen
+        window.localStorage.removeItem('shopsherpa_access_token')
+        setUser({
+          isLoggedIn: false,
+          role: '',
+          name: '',
+          accessToken: '',
+        })
+        setShowAuth('login')
       }
     }
 
     checkAuth()
   }, [])
 
-  // Login
+// Login
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
@@ -118,10 +166,18 @@ function App() {
         throw new Error(getErrorMessage(data, 'Login failed.'))
       }
 
+      // Store the access_token for authenticated requests
+      const accessToken = data.access_token
+      if (!accessToken) {
+        throw new Error('Login failed: server did not return a session.')
+      }
+      window.localStorage.setItem('shopsherpa_access_token', accessToken)
+
       setUser({
         isLoggedIn: true,
-        role: data.user.role || 'buyer',
+        role: normalizeRole(data.user.role),
         name: data.user.full_name || 'User',
+        accessToken,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
@@ -130,8 +186,7 @@ function App() {
     }
   }
 
-  // Register
-
+// Register
 const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
   e.preventDefault()
   setError('')
@@ -159,37 +214,49 @@ const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
 
     const data = await readResponse(response)
 
-    if (!response.ok || !data.user) {
+    if (!response.ok || !data.id) {
       throw new Error(getErrorMessage(data, 'Registration failed.'))
     }
 
-    setUser({
-      isLoggedIn: true,
-      role: data.user.role || 'buyer',
-      name: data.user.full_name || 'User',
-    })
+    // Show success message and switch to login screen
+    // Registration does not return an access_token, so user is not logged in
+    setShowAuth('login')
+    setError('')
   } catch (err) {
     setError(err instanceof Error ? err.message : 'Something went wrong.')
   } finally {
     setLoading(false)
   }
-}
+  }
 
 
   // Logout
   const handleLogout = async () => {
     try {
+      // Clear the access token from state
+      window.localStorage.removeItem('shopsherpa_access_token')
+      setUser({
+        isLoggedIn: false,
+        role: '',
+        name: '',
+        accessToken: '',
+      })
+      setShowAuth('login')
+      setError('')
+      // Call backend logout to clear the session cookie
       await fetch('/api/v1/auth/logout', {
         method: 'POST',
         credentials: 'include',
       })
     } catch (err) {
       console.error('Logout request failed:', err)
-    } finally {
+      // Still reset local state even if backend request fails
+      window.localStorage.removeItem('shopsherpa_access_token')
       setUser({
         isLoggedIn: false,
         role: '',
         name: '',
+        accessToken: '',
       })
       setShowAuth('login')
       setError('')
